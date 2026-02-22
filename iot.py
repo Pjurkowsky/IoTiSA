@@ -6,7 +6,8 @@ import base64
 MQTT_HOST = "eu1.cloud.thethings.network"
 MQTT_PORT = 8883
 APP_ID = "263942-264026-iot"
-API_KEY = ""
+API_KEY = "NNSXS.XKVLPQRA63T36NHXCWWJ7H46ZTDDQSUJMPSMN2A.MPXDPRBJCNZPZ524QW26IRYIDYNTD5JMPMSIAH4GOW5CE6A56N4A"
+
 
 def on_connect(client, userdata, flags, rc):
     print("Connected with result code", rc)

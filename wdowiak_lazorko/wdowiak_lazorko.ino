@@ -34,9 +34,9 @@
 #include <SPI.h>
 #include <DFRobot_DHT11.h>
 DFRobot_DHT11 DHT;
-#define DHT11_PIN 4
+#define DHT11_PIN 8
 
-
+#define LED_PIN 7
 // This EUI must be in little-endian format, so least-significant-byte
 // first. When copying an EUI from ttnctl output, this means to reverse
 // the bytes. For TTN issued EUIs the last bytes should be 0xD5, 0xB3,
@@ -46,8 +46,11 @@ void os_getArtEui (u1_t* buf) { memcpy_P(buf, APPEUI, 8);}
 
 // This should also be in little endian format, see above.
 static const u1_t PROGMEM DEVEUI[8] = {
-
+  0xE9, 0x44, 0x07, 0xD0,
+  0x7E, 0xD5, 0xB3, 0x70
 };
+
+
 void os_getDevEui (u1_t* buf) { memcpy_P(buf, DEVEUI, 8);}
 
 // This key should be in big endian format (or, since it is not really a
@@ -55,7 +58,10 @@ void os_getDevEui (u1_t* buf) { memcpy_P(buf, DEVEUI, 8);}
 // practice, a key taken from ttnctl can be copied as-is.
 // The key shown here is the semtech default key.
 static const u1_t PROGMEM APPKEY[16] = {
-
+  0x68, 0xFB, 0xE3, 0x8B,
+  0x2A, 0xB5, 0x54, 0x7F,
+  0xB7, 0xC1, 0x03, 0xB9,
+  0x88, 0x98, 0xB0, 0x97
 };
 
 void os_getDevKey (u1_t* buf) {  memcpy_P(buf, APPKEY, 16);}
@@ -113,13 +119,31 @@ void onEvent (ev_t ev) {
             break;
         case EV_TXCOMPLETE:
             Serial.println(F("EV_TXCOMPLETE (includes waiting for RX windows)"));
+            Serial.println(LMIC.dataLen);
             if (LMIC.txrxFlags & TXRX_ACK)
               Serial.println(F("Received ack"));
-            if (LMIC.dataLen) {
-              Serial.println(F("Received "));
-              Serial.println(LMIC.dataLen);
-              Serial.println(F(" bytes of payload"));
-            }
+           if (LMIC.dataLen) {
+    uint8_t* rx = LMIC.frame + LMIC.dataBeg;
+    uint8_t len = LMIC.dataLen;
+
+    // Optional: read FPort (often located at dataBeg-1 in LMIC frame layout)
+    uint8_t port = LMIC.frame[LMIC.dataBeg - 1];
+
+    Serial.print(F("Downlink received on FPort "));
+    Serial.print(port);
+    Serial.print(F(", bytes: "));
+    Serial.println(len);
+
+    if (port == 2 && len >= 1) {
+      if (rx[0] == 0x01) {
+        digitalWrite(LED_PIN, HIGH);
+        Serial.println(F("LED ON"));
+      } else if (rx[0] == 0x00) {
+        digitalWrite(LED_PIN, LOW);
+        Serial.println(F("LED OFF"));
+      }
+    }
+  }
             // Schedule next transmission
             os_setTimedCallback(&sendjob, os_getTime()+sec2osticks(TX_INTERVAL), do_send);
             break;
@@ -192,7 +216,8 @@ void do_send(osjob_t* j) {
 void setup() {
     Serial.begin(115200);
     Serial.println(F("Starting"));
-
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
     #ifdef VCC_ENABLE
     // For Pinoccio Scout boards
     pinMode(VCC_ENABLE, OUTPUT);
